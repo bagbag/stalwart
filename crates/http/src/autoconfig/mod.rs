@@ -4,8 +4,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-use common::{Server, manager::webadmin::Resource};
+use common::{manager::webadmin::Resource, Server};
 use directory::QueryParams;
+use groupware::DavResourceName;
 use http_proto::*;
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -76,6 +77,49 @@ impl Autoconfig for Server {
         }
 
         config.push_str("\t</emailProvider>\n");
+
+        // Add CardDAV, CalDAV and WebDAV autoconfig
+        if self.core.groupware.default_addressbook_name.is_some() {
+            let _ = writeln!(&mut config, "\t<addressbook type=\"carddav\">");
+            let _ = writeln!(
+                &mut config,
+                "\t\t<url>https://{server_name}{}</url>",
+                DavResourceName::Card.collection_path()
+            );
+            let _ = writeln!(
+                &mut config,
+                "\t\t<authentication>password-cleartext</authentication>"
+            );
+            let _ = writeln!(&mut config, "\t\t<username>{account_name}</username>");
+            let _ = writeln!(&mut config, "\t</addressbook>");
+        }
+        if self.core.groupware.default_calendar_name.is_some() {
+            let _ = writeln!(&mut config, "\t<calendar type=\"caldav\">");
+            let _ = writeln!(
+                &mut config,
+                "\t\t<url>https://{server_name}{}</url>",
+                DavResourceName::Cal.collection_path()
+            );
+            let _ = writeln!(
+                &mut config,
+                "\t\t<authentication>password-cleartext</authentication>"
+            );
+            let _ = writeln!(&mut config, "\t\t<username>{account_name}</username>");
+            let _ = writeln!(&mut config, "\t</calendar>");
+        }
+        let _ = writeln!(&mut config, "\t<fileShare type=\"webdav\">");
+        let _ = writeln!(
+            &mut config,
+            "\t\t<url>https://{server_name}{}</url>",
+            DavResourceName::File.collection_path()
+        );
+        let _ = writeln!(
+            &mut config,
+            "\t\t<authentication>password-cleartext</authentication>"
+        );
+        let _ = writeln!(&mut config, "\t\t<username>{account_name}</username>");
+        let _ = writeln!(&mut config, "\t</fileShare>");
+
         let _ = writeln!(
             &mut config,
             "\t<clientConfigUpdate url=\"https://autoconfig.{domain}/mail/config-v1.1.xml\"></clientConfigUpdate>"
